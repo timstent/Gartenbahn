@@ -1,0 +1,4 @@
+# Zeilenenden einheitlich halten; Windows-Skripte behalten CRLF
+* text=auto
+*.ps1 text eol=crlf
+*.bundle.js -diff

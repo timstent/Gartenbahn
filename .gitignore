@@ -1,0 +1,15 @@
+# Kompilierte Firmware und erzeugte Dateien (kommen als Downloads ins GitHub-Release)
+build/
+*.bin
+*.elf
+*.map
+*.gbu
+Flasher/Gartenbahn-Flasher.html
+
+# Editor und Betriebssystem
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store

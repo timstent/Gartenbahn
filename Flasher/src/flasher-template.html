@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gartenbahn Flasher</title>
+<!--
+  Gartenbahn Flasher – spielt die Gartenbahn-Firmware ohne Arduino IDE auf ein ESP32-Board.
+  Funktioniert offline in Chrome oder Edge am PC (Web Serial).
+  Gartenbahn: GPL-3.0. Enthält esptool-js 0.7.1 von Espressif (Apache-2.0, siehe vendor/esptool-js-LICENSE.txt).
+-->
+<style>
+:root{--bg:#e9eaec;--card:#fff;--text:#1d1f22;--muted:#5d636b;--line:#d3d6da;--accent:#c8102e;--accent-text:#fff;--ok:#1e8e3e;--warn-bg:#fff4d6;--warn-line:#e0b000;--err:#b3261e;--sel:#fbe7ea;--log:#f4f5f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1e21;--card:#2a2d31;--text:#eceef0;--muted:#a3a9b0;--line:#3c4046;--accent:#e0203f;--accent-text:#fff;--ok:#4cc26a;--warn-bg:#3b3320;--warn-line:#a88a2a;--err:#ff6b60;--sel:#3d2329;--log:#222427}}
+:root[data-theme="dark"]{--bg:#1c1e21;--card:#2a2d31;--text:#eceef0;--muted:#a3a9b0;--line:#3c4046;--accent:#e0203f;--accent-text:#fff;--ok:#4cc26a;--warn-bg:#3b3320;--warn-line:#a88a2a;--err:#ff6b60;--sel:#3d2329;--log:#222427}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--accent);color:var(--accent-text);padding:14px 16px}
+header h1{margin:0;font-size:20px;font-weight:650}
+header p{margin:2px 0 0;opacity:.9;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.choice{grid-template-columns:1fr}}
+.opt{display:block;border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;position:relative}
+.opt input{position:absolute;opacity:0}
+.opt b{display:block;font-size:17px}
+.opt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.opt:has(input:checked){border-color:var(--accent);background:var(--sel)}
+.opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.btn{appearance:none;border:0;border-radius:10px;background:var(--accent);color:var(--accent-text);font:inherit;font-weight:650;padding:14px 18px;width:100%;cursor:pointer;font-size:17px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500;font-size:15px;padding:10px 14px;width:auto}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0 0}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#status{font-weight:600}
+#status.ok{color:var(--ok)}#status.err{color:var(--err)}
+.kv{color:var(--muted);font-size:14px}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+pre#log{background:var(--log);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.35 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+ol{padding-left:20px;margin:6px 0}li{margin:3px 0}
+select{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.hidden{display:none!important}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:4px 16px 24px}
+</style>
+</head>
+<body>
+<header><h1>🚂 Gartenbahn Flasher</h1><p>Firmware <span id="fwVer"></span> auf ein ESP32-Board spielen – ohne Arduino IDE, ohne Internet</p></header>
+<main>
+
+<div id="noSerial" class="card warn hidden"><b>Dieser Browser kann nicht mit dem Board sprechen.</b><br>Bitte die Datei in <b>Google Chrome</b> oder <b>Microsoft Edge</b> am PC/Laptop öffnen. Firefox, Safari und Handys können das nicht.</div>
+
+<section class="card">
+<h2>1 · Was soll das Board werden?</h2>
+<div class="choice">
+<label class="opt"><input type="radio" name="role" value="zentrale"><b>🏠 Zentrale</b><small>Das Herz der Anlage mit Weboberfläche. Nur einmal pro Anlage.</small></label>
+<label class="opt"><input type="radio" name="role" value="slave"><b>🚂 Lok oder 🔀 Weichenmodul</b><small>Was es genau wird, wählst du später beim Koppeln an der Zentrale.</small></label>
+</div>
+</section>
+
+<section class="card">
+<h2>2 · Neu oder Update?</h2>
+<div class="choice">
+<label class="opt"><input type="radio" name="mode" value="fresh" checked><b>Neu einrichten</b><small>Löscht das Board komplett. Für neue Boards und beim Wechsel Zentrale ↔ Lok.</small></label>
+<label class="opt"><input type="radio" name="mode" value="update"><b>Aktualisieren</b><small>Behält WLAN, Kopplung, Loks, Weichen und Pins.</small></label>
+</div>
+<div id="freshWarn" class="warn">Alle Einstellungen auf dem Board gehen verloren. Eine Lok oder ein Weichenmodul muss danach neu gekoppelt werden – vorher in der Zentrale entfernen.</div>
+</section>
+
+<section class="card">
+<h2>3 · Board anschließen und starten</h2>
+<ol class="kv">
+<li>Board per USB-Kabel am PC anschließen (Datenkabel, kein reines Ladekabel).</li>
+<li>Arduino IDE und andere Programme mit offenem seriellem Monitor schließen.</li>
+<li>Auf <b>Starten</b> klicken und im Fenster den Anschluss wählen (z. B. „USB-SERIAL CH340“ oder „CP210x“).</li>
+</ol>
+<button id="go" class="btn" disabled>Bitte oben auswählen</button>
+<div id="prog" class="hidden">
+<div class="bar"><i id="barFill"></i></div>
+<div class="row" style="justify-content:space-between"><span id="status">…</span><span id="pct" class="kv"></span></div>
+<div id="chipInfo" class="kv"></div>
+</div>
+<div id="done" class="warn hidden"></div>
+<details style="margin-top:12px"><summary>Einstellungen für Profis</summary>
+<div class="row" style="margin-top:8px"><label class="kv" for="baud">Geschwindigkeit</label>
+<select id="baud"><option value="921600" selected>921600 (schnell)</option><option value="460800">460800</option><option value="115200">115200 (langsam, sehr sicher)</option></select>
+<span class="kv">Langsamer wählen, wenn das Schreiben abbricht.</span></div>
+</details>
+<details id="logBox" style="margin-top:8px"><summary>Protokoll anzeigen</summary><pre id="log"></pre>
+<button class="btn sec" id="copyLog" style="margin-top:6px">Protokoll kopieren</button></details>
+</section>
+
+<section class="card">
+<h2>Hilfe</h2>
+<ul class="kv" style="padding-left:20px;margin:0">
+<li><b>Kein Anschluss in der Liste?</b> Anderes USB-Kabel probieren. Fehlt der Treiber, unter Windows „CH340“ bzw. „CP210x“-Treiber vom Hersteller des USB-Chips installieren.</li>
+<li><b>„Verbindung fehlgeschlagen“?</b> Taste <b>BOOT</b> (oder IO0) am Board gedrückt halten, auf Starten klicken und loslassen, sobald „Verbinde…“ erscheint.</li>
+<li><b>„Anschluss belegt“?</b> Seriellen Monitor in der Arduino IDE oder ein anderes Flasher-Fenster schließen.</li>
+<li>Der Flasher funktioniert vollständig offline. Er überträgt nichts ins Internet.</li>
+</ul>
+</section>
+</main>
+<footer>Gartenbahn · GPL-3.0 · enthält esptool-js 0.7.1 (Espressif, Apache-2.0) · Firmware gebaut <span id="fwBuilt"></span></footer>
+
+<script type="module">
+/*@@ESPTOOL@@*/
+</script>
+<script type="module">
+const FW = /*@@FIRMWARE@@*/;
+const { ESPLoader, Transport } = globalThis.EspTool;
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+let busy = false;
+
+$('fwVer').textContent = FW.version;
+$('fwBuilt').textContent = FW.built;
+if (!('serial' in navigator)) { $('noSerial').classList.remove('hidden'); }
+
+const val = n => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
+function updUi() {
+  const role = val('role'), mode = val('mode');
+  $('freshWarn').classList.toggle('hidden', mode !== 'fresh');
+  const ok = role && 'serial' in navigator && !busy;
+  $('go').disabled = !ok;
+  if (!busy) $('go').textContent = !role ? 'Bitte oben auswählen'
+    : `Starten: ${role === 'zentrale' ? 'Zentrale' : 'Lok / Weichenmodul'} ${mode === 'fresh' ? 'neu einrichten' : 'aktualisieren'}`;
+}
+document.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', updUi));
+updUi();
+
+function log(t) { logEl.textContent += t; logEl.scrollTop = logEl.scrollHeight; }
+const terminal = { clean() { logEl.textContent = ''; }, writeLine(d) { log(d + '\n'); }, write(d) { log(d); } };
+function status(t, cls) { const s = $('status'); s.textContent = t; s.className = cls || ''; }
+function progress(p) { $('barFill').style.width = (p * 100).toFixed(1) + '%'; $('pct').textContent = Math.round(p * 100) + ' %'; }
+$('copyLog').onclick = () => navigator.clipboard.writeText(logEl.textContent);
+
+function b64ToBytes(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+// MD5 (RFC 1321) zur Prüfung des geschriebenen Flash-Inhalts
+function md5(bytes) {
+  const K = new Int32Array(64), S = [7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296);
+  const n = bytes.length, total = ((n + 8) >>> 6) + 1, M = new Int32Array(total * 16);
+  for (let i = 0; i < n; i++) M[i >> 2] |= bytes[i] << ((i % 4) * 8);
+  M[n >> 2] |= 0x80 << ((n % 4) * 8);
+  M[total * 16 - 2] = (n * 8) >>> 0; M[total * 16 - 1] = Math.floor(n / 536870912);
+  let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+  for (let o = 0; o < M.length; o += 16) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g, r = i >> 4;
+      if (r === 0) { F = (B & C) | (~B & D); g = i; }
+      else if (r === 1) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15; }
+      else if (r === 2) { F = B ^ C ^ D; g = (3 * i + 5) & 15; }
+      else { F = C ^ (B | ~D); g = (7 * i) & 15; }
+      const t = D; D = C; C = B;
+      const x = (A + F + K[i] + M[o + g]) | 0, s = S[r * 4 + (i & 3)];
+      B = (B + ((x << s) | (x >>> (32 - s)))) | 0; A = t;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  return [a0, b0, c0, d0].map(v => { let h = ''; for (let i = 0; i < 4; i++) h += ((v >>> (i * 8)) & 255).toString(16).padStart(2, '0'); return h; }).join('');
+}
+
+function friendly(e) {
+  const m = String(e && e.message || e);
+  if (/No port selected|NotFoundError/i.test(m)) return 'Kein Anschluss ausgewählt.';
+  if (/Failed to open|already open|NetworkError|InvalidStateError/i.test(m)) return 'Anschluss belegt oder nicht erreichbar. Seriellen Monitor (Arduino IDE) schließen und Board neu einstecken.';
+  if (/connect|sync|Timeout|timed out/i.test(m)) return 'Verbindung zum Board fehlgeschlagen. BOOT-Taste halten und erneut starten, oder ein anderes USB-Kabel probieren.';
+  return m;
+}
+
+$('go').onclick = async () => {
+  const role = val('role'), mode = val('mode');
+  const fw = FW[role];
+  if (!fw) return;
+  if (mode === 'fresh' && !confirm('Das Board wird komplett gelöscht. Fortfahren?')) return;
+  let port, transport;
+  busy = true; updUi(); $('go').textContent = 'Läuft … bitte Board nicht abziehen';
+  $('prog').classList.remove('hidden'); $('done').classList.add('hidden'); $('chipInfo').textContent = '';
+  progress(0); terminal.clean();
+  try {
+    port = await navigator.serial.requestPort({});
+    status('Verbinde mit dem Board …');
+    transport = new Transport(port, false);
+    const loader = new ESPLoader({ transport, baudrate: +$('baud').value, romBaudrate: 115200, terminal, debugLogging: false });
+    const chipDesc = await loader.main();
+    const chipName = loader.chip && loader.chip.CHIP_NAME;
+    let mac = '';
+    try { mac = await loader.chip.readMac(loader); } catch (_) {}
+    $('chipInfo').textContent = `Board: ${chipDesc}${mac ? ' · MAC ' + mac.toUpperCase() : ''}`;
+    if (chipName !== 'ESP32') throw new Error(`Falscher Chip: ${chipName || chipDesc}. Die Gartenbahn-Firmware ist für den klassischen ESP32 (z. B. WEMOS D1 Mini ESP32).`);
+
+    if (mode === 'fresh') {
+      status('Lösche das Board … (bis zu 30 s)');
+      await loader.eraseFlash();
+    }
+    const files = fw.parts.map(p => ({ address: p.addr, data: b64ToBytes(p.b64), name: p.name }));
+    const totalBytes = files.reduce((s, f) => s + f.data.length, 0);
+    const before = files.map((_, i) => files.slice(0, i).reduce((s, f) => s + f.data.length, 0));
+    status('Schreibe Firmware …');
+    await loader.writeFlash({
+      fileArray: files.map(f => ({ address: f.address, data: f.data })),
+      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep',
+      eraseAll: false, compress: true,
+      reportProgress: (i, written, total) => {
+        const f = files[i];
+        progress((before[i] + f.data.length * (total ? written / total : 0)) / totalBytes);
+        status(`Schreibe ${f.name} …`);
+      },
+      calculateMD5Hash: img => md5(img)
+    });
+    progress(1);
+    status('Starte das Board neu …');
+    await loader.after('hard_reset');
+    status(`Fertig – Firmware ${FW.version} ist drauf und geprüft.`, 'ok');
+    const d = $('done');
+    d.innerHTML = role === 'zentrale'
+      ? (mode === 'fresh'
+        ? '<b>So geht es weiter:</b><ol><li>Am Handy oder PC mit dem WLAN <b>„Gartenbahn-Setup“</b> verbinden.</li><li>Die Einrichtungsseite öffnet sich von selbst (sonst <b>192.168.4.1</b> aufrufen).</li><li>WLAN-Passwort der Anlage festlegen und optional das Heimnetz eintragen.</li></ol>'
+        : '<b>Fertig.</b> Die Zentrale startet mit allen Einstellungen neu. Eine offene Seite lädt sich von selbst neu.')
+      : (mode === 'fresh'
+        ? '<b>So geht es weiter:</b><ol><li>Board mit Strom versorgen (USB reicht).</li><li>In der Zentrale <b>+ Hinzufügen</b> → <b>Lok</b> oder <b>Weichenmodul</b> wählen.</li><li>Den Anweisungen zum Koppeln folgen.</li></ol>'
+        : '<b>Fertig.</b> Das Board verbindet sich mit seiner Kopplung wieder mit der Zentrale. Alle Slaves müssen dieselbe Version wie die Zentrale haben.');
+    d.classList.remove('hidden');
+  } catch (e) {
+    console.error(e);
+    log('\nFEHLER: ' + (e && e.stack || e) + '\n');
+    status(friendly(e), 'err');
+  } finally {
+    try { if (transport) await transport.disconnect(); else if (port) await port.close(); } catch (_) {}
+    busy = false; updUi();
+  }
+};
+</script>
+</body>
+</html>
