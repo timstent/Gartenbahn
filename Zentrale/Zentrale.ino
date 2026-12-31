@@ -156,6 +156,11 @@ struct Device {
   uint8_t  acc, brk;
   uint16_t pwmHz;
   uint8_t  vmin;             // Anfahrleistung in %: Regler 1 % = vmin, 100 % = 100 %
+  // Lok: beim Hinzufügen gewählte Pinbelegung, wird nach der Kopplung übertragen (nur im RAM)
+  bool     pinsWanted;
+  uint8_t  wantPins[LP_COUNT];
+  uint8_t  pinsTries;
+  uint32_t lastPinsSent;
 };
 #define FN_NAME_LEN 20
 struct FnCfg {               // wird so im Flash gespeichert (pro Lok)
@@ -782,6 +787,19 @@ void handleStatus(const uint8_t *mac, const StatusPacket &p, uint32_t now) {
         d.lastCfgSent = now;
         sendModCfg(num - 1);
       }
+      if (role == ROLE_LOCO && d.pinsWanted) {               // beim Hinzufügen gewählte Pins übertragen
+        if (memcmp(d.pins, d.wantPins, LP_COUNT) == 0) {
+          d.pinsWanted = false;
+          if (d.pinsTries) logEvent("%s: Pinbelegung übernommen", d.name);
+        } else if (d.pinsTries >= 5) {
+          d.pinsWanted = false;
+          logEvent("%s: Pinbelegung nicht übernommen – bitte unter Pins prüfen", d.name);
+        } else if (!d.lastPinsSent || now - d.lastPinsSent > 4000) {
+          d.lastPinsSent = now;
+          if (!d.pinsTries++) logEvent("%s: gewählte Pinbelegung wird übertragen", d.name);
+          for (int i = 0; i < 3; i++) { sendMgmt(PKT_PINS, mac, 0, 0, d.wantPins, LP_COUNT); delay(5); }
+        }
+      }
       d.fnCrcRep = p.fnCrc;
       if (role == ROLE_LOCO && p.fnCrc != fnCfgCrc(num - 1) && now - d.lastFnSent > 1000) {
         d.lastFnSent = now;
@@ -1067,6 +1085,7 @@ void handleState() {
   o += F(",\"build\":\"" __DATE__ " " __TIME__ "\"");   // ändert sich mit jedem Kompilieren
   o += F(",\"slavefw\":"); addJsonStr(o, slaveFwVer);
   o += F(",\"safe\":");   addJsonPins(o, GB_SAFE_PINS, GB_SAFE_COUNT);
+  o += F(",\"dpins\":");  addJsonPins(o, DEFAULT_LOCO_PINS, LP_COUNT);
   o += F(",\"zled\":");   o += (int)PIN_STATUS_LED;
   o += F(",\"zpol\":");   o += (int)zPol;
   o += F(",\"maxSw\":");  o += (int)MAX_SWITCHES;
@@ -1313,6 +1332,18 @@ void handlePair() {
   if (ni < 0) { sendErr(409, "Gerät nicht mehr gefunden – ist es eingeschaltet?"); return; }
   bool isMod = server.arg("role") == "switch";
 
+  // Optional: Pinbelegung für eine neue Lok gleich beim Hinzufügen wählen
+  static const char *pinArgs[LP_COUNT] = {"fwd", "bwd", "ena", "light", "led"};
+  uint8_t wp[LP_COUNT];
+  bool withPins = !isMod && server.hasArg("fwd");
+  if (withPins) {
+    for (int i = 0; i < LP_COUNT; i++) {
+      wp[i] = (uint8_t)server.arg(pinArgs[i]).toInt();
+      if (!gbPinSafe(wp[i])) { sendErr(400, "Ungültiger Pin"); return; }
+      for (int j = 0; j < i; j++) if (wp[j] == wp[i]) { sendErr(400, "Jeder Pin darf nur einmal vorkommen"); return; }
+    }
+  }
+
   int old = devOfMac(mac), k = -1;
   if (old >= 0 && (roleAt(old) == ROLE_SWITCH) == isMod) {
     k = old;                                            // gleiches Gerät, gleiche Rolle: Platz behalten
@@ -1331,6 +1362,11 @@ void handlePair() {
     clearDevice(k);
   }
 
+  if (withPins)                                         // Lok behält ihren Platz: Zusatzfunktionen nicht überschreiben
+    for (int i = 0; i < LP_COUNT; i++)
+      for (int f = 0; f < fnCfg[k].count; f++)
+        if (fnCfg[k].pins[f] == wp[i]) { sendErr(409, "Pin wird schon von einer Zusatzfunktion benutzt"); return; }
+
   // Schlüsselaustausch
   uint8_t zPriv[32], zPub[32], shared[32], encK[16], macK[16];
   if (!gbX25519Keygen(zPriv, zPub) || !gbX25519Shared(zPriv, newDevs[ni].pub, shared)) {
@@ -1346,6 +1382,8 @@ void handlePair() {
   sanitizeName(server.arg("name"), buf, NAME_LEN);
   if (buf[0]) strlcpy(d.name, buf, NAME_LEN);
   saveDevice(k);
+  d.pinsWanted = withPins; d.pinsTries = 0; d.lastPinsSent = 0;
+  if (withPins) memcpy(d.wantPins, wp, LP_COUNT);
 
   PairPacket &p = pend.pkt;
   memset(&p, 0, sizeof(p));

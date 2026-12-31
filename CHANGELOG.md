@@ -1,5 +1,28 @@
 # Änderungen
 
+## 1.1.0 (2026-12-31)
+
+**Pinbelegung gleich beim Hinzufügen einer Lok**
+- Im Dialog „Gerät hinzufügen“ stehen bei der Rolle „Lok“ jetzt die fünf Grund-Pins
+  (Vorwärts, Rückwärts, PWM, Licht, Status-LED) zur Auswahl, vorausgewählt mit der
+  Standardbelegung 22/21/17/16/18. Ein Knopf „Standardbelegung“ setzt sie zurück.
+- Eine früher gekoppelte Lok („Wieder koppeln“) startet mit ihrer zuletzt bekannten Belegung.
+- Die Zentrale prüft die Pins (nur sichere Pins, keiner doppelt, keiner von einer
+  Zusatzfunktion belegt) und überträgt sie nach der Kopplung an die Lok, bis zu 5 Versuche.
+  Die Lok startet dafür einmal neu. Das Protokoll meldet „Pinbelegung übernommen“.
+
+**Zusatzfunktionen frei benennen**
+- Namensvorschläge (Fahrstandlicht, Rauch, Innenbeleuchtung, …) sind jetzt Knöpfe zum Antippen.
+- „＋ Eigener Name“ öffnet ein Textfeld für einen freien Namen (bis 19 Zeichen).
+
+Funkprotokoll unverändert (v7): Loks mit älterer Firmware lassen sich weiter steuern. Die
+Lok-Firmware hat nur die neue Versionsnummer.
+
+**Hardware-Test (2026-12-31)**
+- Mit einer Test-Zentrale und einer Testlok: Pin-Auswahl beim Koppeln und eigene Funktionsnamen.
+- Update von 1.0.0 auf 1.1.0 über die Weboberfläche: Zentrale und Lok in einem Durchlauf
+  aktualisiert. Kopplung, Pins und Zusatzfunktionen blieben erhalten.
+
 ## 1.0.0 (2026-12-04)
 
 Erste öffentliche Version. Inhaltlich gleich mit 0.5.2-beta, nur die Versionsnummer ist neu.

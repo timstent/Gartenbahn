@@ -1,7 +1,7 @@
 # Gartenbahn – Roadmap
 
 Ideen und geplante Schritte, die über die aktuelle Version hinausgehen.
-Stand: 2026-12-04, aktuelle Version: `1.0.0`
+Stand: 2026-12-31, aktuelle Version: `1.1.0`
 
 ## 1. Hardware-Test (läuft)
 
@@ -77,15 +77,24 @@ Logs und die Pins.
 - [ ] Funk-Schlüssel wechseln, auch mit einem ausgeschalteten Gerät (muss sich danach neu koppeln lassen)
 - [x] Firmware-Update über die Zentrale: Zentrale und Slaves mit Update-Paket (0.4.0-beta)
 - [ ] „Alles aktualisieren“ einmal komplett vom Handy aus durchklicken
+- [x] 1.1.0 (2026-12-31) mit Test-Zentrale und Testlok: Pin-Auswahl beim Koppeln und eigene
+      Funktionsnamen getestet. Update von 1.0.0 auf 1.1.0 über die Weboberfläche: Zentrale und
+      Lok in einem Durchlauf, Kopplung, Pins und Zusatzfunktion blieben erhalten
+- [ ] Zentrale hing einmal in einer Neustart-Schleife (Test-Zentrale am USB des Laptops,
+      vermutlich Stromversorgung). Beobachten, ob das mit gutem Netzteil wieder vorkommt
 - [ ] Reichweite im Garten messen, Funklöcher über das Ereignisprotokoll finden
 
 ## 2. Veröffentlichung auf GitHub
 
-- [ ] Lizenz **GPL-3.0** (Lizenzdatei beim Anlegen des Repositorys von GitHub einfügen lassen)
-- [ ] `.gitignore`, README mit Fotos und Schaltplan, kurze englische Zusammenfassung
+- [x] Veröffentlicht am 2026-12-04: https://github.com/timstent/Gartenbahn (öffentlich),
+      Release `v1.0.0` mit Flasher und Update-Paket. Lokales Repository: `Gartenbahn\repo`
+- [x] Lizenz **GPL-3.0** (`LICENSE`)
+- [x] `.gitignore`, kurze englische Zusammenfassung in der README
+- [ ] README mit Fotos und Schaltplan
 - [ ] GitHub Action: bei jeder Änderung beide Sketches automatisch kompilieren; bei einem
       Release die `.bin`-Dateien anhängen
-- [ ] Erste öffentliche Version `1.0.0`
+- [x] Erste öffentliche Version `1.0.0`
+- [x] Version `1.1.0`: Pin-Auswahl beim Hinzufügen einer Lok, eigene Namen für Zusatzfunktionen
 
 ## 3. Updates über GitHub
 

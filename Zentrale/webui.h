@@ -140,6 +140,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg-h b{font-size:18px}
 .hint{color:var(--mute);font-size:14px;margin:8px 0 12px}
 .newrow{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;display:grid;gap:8px}
+.fnchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.fnchips .chip{cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:inherit}
+.fnchips .chip.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.pairpins{border-top:1px solid var(--line);padding-top:8px}
 .newrow .row{justify-content:flex-end}
 .searching{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;padding:14px;border:1px dashed var(--line);border-radius:12px}
 .spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:rot 1s linear infinite;flex:none}
@@ -455,6 +459,7 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 
 <script>
 const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 let S={locos:[],modules:[],switches:[],new:[],safe:[],estop:false,up:0,net:{}};
 const hold={},last={},tmr={};
 let view='',homeMode='keep',pairRole='loco';
@@ -801,9 +806,10 @@ function fnEdit(id,k){
     <b>${k>=0?'Funktion bearbeiten':'Neue Funktion'}</b>
     <div class="warnbox">⚠ <b>Achtung:</b> Der Pin muss wirklich mit diesem Verbraucher (bzw. seinem Transistor/Relais) verbunden sein.
     Ein ESP32-Pin liefert nur wenige mA – Lampen, Rauch­erzeuger usw. immer über einen Treiber anschließen.</div>
-    <label for="fnName">Name</label>
-    <input type="text" id="fnName" maxlength="19" list="fnList" value="${esc(f.n)}" placeholder="z. B. Fahrstandlicht">
-    <datalist id="fnList">${FN_NAMES.map(n=>`<option value="${n}">`).join('')}</datalist>
+    <label>Name</label>
+    <div class="fnchips">${FN_NAMES.map(n=>`<button type="button" class="chip${n===f.n?' on':''}" data-fn="${esc(n)}" onclick="fnPick(this)">${esc(n)}</button>`).join('')}
+      <button type="button" class="chip${f.n&&!FN_NAMES.includes(f.n)?' on':''}" id="fnOwn" onclick="fnPick(this)" title="Eigenen Namen vergeben">＋ Eigener Name</button></div>
+    <input type="text" id="fnName" maxlength="19" value="${esc(f.n)}" placeholder="Eigener Name, z. B. Dampfpfeife"${f.n&&!FN_NAMES.includes(f.n)?'':' hidden'}>
     <label for="fnPin">Pin (nur freie, sichere Pins)</label>
     <select id="fnPin">${pinOptions(free,f.p)}</select>
     <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="fnOff"${f.o?' checked':''}>
@@ -811,7 +817,14 @@ function fnEdit(id,k){
     <div class="row wrap" style="margin-top:10px"><button class="btn pri" onclick="fnSave(${id},${k})">Speichern</button>
     ${k>=0?`<button class="btn red" onclick="fnDel(${id},${k})">Löschen</button>`:''}
     <button class="btn" onclick="$('#fnForm').innerHTML=''">Abbrechen</button></div></div>`;
-  $('#fnName').focus();
+  if(!$('#fnName').hidden)$('#fnName').focus();
+}
+// Namensvorschlag antippen oder „＋ Eigener Name“ für ein freies Textfeld
+function fnPick(b){
+  $$('.fnchips .chip').forEach(c=>c.classList.toggle('on',c===b));
+  const inp=$('#fnName');
+  if(b.id==='fnOwn'){inp.hidden=false;if(FN_NAMES.includes(inp.value))inp.value='';inp.focus();}
+  else{inp.hidden=true;inp.value=b.dataset.fn;}
 }
 async function fnSave(id,k){
   const a={id,name:$('#fnName').value.trim(),pin:$('#fnPin').value,off:$('#fnOff').checked?1:0};
@@ -855,9 +868,10 @@ function renderNew(){
   if(!$('#pairdlg').open)return;
   const box=$('#newlist'),list=S.new||[],key=list.map(n=>n.mac).join(',');
   if(box.dataset.key===key)return;
-  const typed={},roles={};
+  const typed={},roles={},pinSel={};
   box.querySelectorAll('input[data-mac]').forEach(i=>typed[i.dataset.mac]=i.value);
   box.querySelectorAll('select[data-mac]').forEach(i=>roles[i.dataset.mac]=i.value);
+  box.querySelectorAll('select[data-pmac]').forEach(i=>pinSel[i.dataset.pmac+'|'+i.dataset.pk]=+i.value);
   box.dataset.key=key;
   if(!list.length){
     box.innerHTML='<div class="searching"><span class="spin"></span>Suche nach neuen Geräten…</div>';
@@ -866,17 +880,37 @@ function renderNew(){
   box.innerHTML=list.map(n=>`<div class="newrow">
     <div class="row"><b style="flex:1">${n.was?'Wieder koppeln: '+esc(n.was):'Neues Gerät'}</b><span class="mac">${esc(n.mac)}</span></div>
     ${n.was?'<div class="mute">Dieses Gerät war schon gekoppelt, hat seine Kopplung aber verloren (z. B. nach einem Schlüsselwechsel).</div>':''}
-    <select data-mac="${esc(n.mac)}"><option value="loco">🚂 Als Lok</option><option value="switch">🔀 Als Weichenmodul</option></select>
+    <select data-mac="${esc(n.mac)}" onchange="pairRoleChg(this)"><option value="loco">🚂 Als Lok</option><option value="switch">🔀 Als Weichenmodul</option></select>
     <input type="text" data-mac="${esc(n.mac)}" maxlength="24" placeholder="Name, z. B. V100 rot oder Bahnhof">
+    <div class="pairpins" data-for="${esc(n.mac)}">
+      <b>Pinbelegung der Lok</b>
+      <p class="mute" style="margin:2px 0 6px">Vorausgewählt ist die Standardbelegung. Nur ändern, wenn die Lok anders verdrahtet ist
+        – falsche Pins können Motortreiber oder Bauteile beschädigen. Später jederzeit unter ⓘ → Pins änderbar.</p>
+      <div class="pgrid">${LP.map((p,k)=>`<label>${p[1]}</label><select data-pmac="${esc(n.mac)}" data-pk="${k}">${pinOptions(S.safe,pairPinDefault(n,k))}</select>`).join('')}</div>
+      <button type="button" class="btn" style="margin-top:6px" onclick="pairPinsStd('${esc(n.mac)}')">Standardbelegung</button>
+    </div>
     <div class="row"><button class="btn" onclick="ident({mac:'${esc(n.mac)}'})">Blinken</button>
     <button class="btn pri" onclick="pair('${esc(n.mac)}')">Hinzufügen</button></div></div>`).join('');
   box.querySelectorAll('input[data-mac]').forEach(i=>{if(typed[i.dataset.mac])i.value=typed[i.dataset.mac];});
-  box.querySelectorAll('select[data-mac]').forEach(i=>{const n=list.find(x=>x.mac===i.dataset.mac);i.value=roles[i.dataset.mac]||(n&&n.wasRole)||pairRole;});
+  box.querySelectorAll('select[data-mac]').forEach(i=>{const n=list.find(x=>x.mac===i.dataset.mac);i.value=roles[i.dataset.mac]||(n&&n.wasRole)||pairRole;pairRoleChg(i);});
+  box.querySelectorAll('select[data-pmac]').forEach(i=>{const v=pinSel[i.dataset.pmac+'|'+i.dataset.pk];if(v!==undefined)i.value=v;});
   box.querySelectorAll('input[data-mac]').forEach(i=>{const n=list.find(x=>x.mac===i.dataset.mac);if(!i.value&&n&&n.was)i.value=n.was;});
 }
+// Pins beim Hinzufügen: gekoppelt gewesene Lok behält ihre bekannten Pins, sonst Standardbelegung
+const DEF_PINS=()=>S.dpins||[22,21,17,16,18];
+function pairPinDefault(n,k){const l=S.locos.find(x=>x.mac===n.mac);return (l&&l.pins&&l.pins.length===LP.length?l.pins:DEF_PINS())[k];}
+function pairRoleChg(sel){const b=$('#newlist .pairpins[data-for="'+sel.dataset.mac+'"]');if(b)b.hidden=sel.value!=='loco';}
+function pairPinsStd(mac){$$('#newlist select[data-pmac="'+mac+'"]').forEach(s=>{s.value=DEF_PINS()[+s.dataset.pk];});}
 async function pair(mac){
   const inp=$('#newlist input[data-mac="'+mac+'"]'),sel=$('#newlist select[data-mac="'+mac+'"]');
-  const r=await api('/api/pair',{mac,role:sel.value,name:inp?inp.value.trim():''});
+  const a={mac,role:sel.value,name:inp?inp.value.trim():''};
+  if(sel.value==='loco'){
+    const seen=new Set();
+    for(const s of $$('#newlist select[data-pmac="'+mac+'"]')){
+      const v=+s.value;if(seen.has(v)){alert('Jeder Pin darf nur einmal vorkommen.');return;}seen.add(v);a[LP[+s.dataset.pk][0]]=v;
+    }
+  }
+  const r=await api('/api/pair',a);
   if(r&&r.ok)closePair();else alert('Hinzufügen fehlgeschlagen: '+((r&&r.error)||'unbekannter Fehler'));
 }
 function ident(a){api('/api/identify',a);}

@@ -1,4 +1,4 @@
-# Gartenbahn-Steuerung (ohne Cloud) – Version 1.0.0
+# Gartenbahn-Steuerung (ohne Cloud) – Version 1.1.0
 
 Steuerung für eine Gartenbahn mit ESP32-Boards: Loks fahren, Weichen schalten, alles im
 Browser am Handy oder PC. Ohne Cloud, ohne App und ohne Internet.
@@ -170,7 +170,11 @@ werden und enthält kein WLAN-Passwort.
    den Einstellungen auf „Weichenmodul hinzufügen“. Das neue Gerät erscheint nach
    wenigen Sekunden.
 3. **Rolle wählen** (🚂 Lok oder 🔀 Weichenmodul) und einen Namen eingeben. „Blinken“
-   zeigt, welches Board gemeint ist. Dann auf **„Hinzufügen“** tippen.
+   zeigt, welches Board gemeint ist.
+   Bei einer Lok ist darunter die **Pinbelegung** (Vorwärts, Rückwärts, PWM, Licht,
+   Status-LED) mit der Standardbelegung vorausgewählt. Ist die Lok anders verdrahtet,
+   die Pins hier gleich passend wählen. Die Zentrale überträgt sie nach der Kopplung,
+   die Lok startet dafür einmal neu. Dann auf **„Hinzufügen“** tippen.
 4. Das Gerät bekommt den **Funk-Schlüssel** der Anlage über einen sicheren
    Schlüsselaustausch, speichert Rolle und Nummer und startet kurz neu. Danach
    bekommt es die WLAN-Zugangsdaten der Zentrale **verschlüsselt** übertragen (für
@@ -196,8 +200,8 @@ Firmware aktualisieren und Entfernen.
 ### Zusatzfunktionen (Fahrstandlicht, Rauch, …)
 Im Info-Dialog ⓘ der Lok unter **„+ Funktion“** legst du bis zu **8 eigene Ein/Aus-Funktionen**
 pro Lok an:
-* **Name** frei wählbar. Vorschläge sind z. B. Fahrstandlicht, Rauch, Innenbeleuchtung
-  oder Rücklicht.
+* **Name:** einen Vorschlag antippen (z. B. Fahrstandlicht, Rauch, Innenbeleuchtung,
+  Rücklicht) oder über **„＋ Eigener Name“** frei benennen, z. B. „Glocke“ (bis 19 Zeichen).
 * **Pin:** angeboten werden nur freie, sichere Pins der Lok, also keine Grund-Pins und
   keine anderen Funktionen.
 * **„Bei Nothalt und Verbindungsverlust ausschalten“:** empfohlen für Rauchgeneratoren
