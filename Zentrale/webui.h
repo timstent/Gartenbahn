@@ -324,6 +324,13 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   </div>
 
   <div class="sec" style="margin-top:28px"><h2>Firmware</h2></div>
+  <div class="card" id="ghCard">
+    <h3>Update von GitHub</h3>
+    <p class="mute">Die Zentrale holt die neueste Version selbst von GitHub – <b>nur auf Knopfdruck</b> und nur über das Heimnetz.
+    Installiert wird ausschließlich ein Paket mit <b>gültiger Signatur des Herausgebers</b> (Schlüssel <code id="ghKey"></code>) und nur,
+    wenn es neuer ist. Danach werden alle eingeschalteten Loks und Weichenmodule automatisch aktualisiert.</p>
+    <div id="ghBox"></div>
+  </div>
   <div class="card">
     <h3>Update</h3>
     <div class="kv"><b>Zentrale</b><span id="fZ"></span><b>Slave-Firmware</b><span id="fL"></span></div>
@@ -1178,6 +1185,7 @@ function renderSettings(){
   $('#fZ').textContent=S.fw||'';
   $('#fL').textContent=S.slavefw?S.slavefw+' gespeichert':'keine gespeichert';
   pkgRender();
+  ghRender();
   const devs=[...S.locos.map(d=>({...d,kind:'loco',icon:'🚂'})),...S.modules.map(d=>({...d,kind:'mod',icon:'🔀'}))];
   const st=['','in Warteschlange','läuft …','fertig ✅','fehlgeschlagen ❌'];
   $('#lList').innerHTML=devs.length?devs.map(d=>{
@@ -1347,6 +1355,46 @@ async function waitZentrale(ver){const t0=Date.now();await sleep(5000);
   for(;;){const st=await getState();if(st&&st.fw===ver)return;
     if(Date.now()-t0>150000)throw 'Die Zentrale meldet sich nicht zurück. Handy ggf. neu mit dem Gartenbahn-WLAN verbinden und die Seite neu laden.';
     await sleep(2000);}}
+/* ---------- Update von GitHub ---------- */
+function ghRender(){
+  const g=S.gh,box=$('#ghBox');if(!box)return;
+  $('#ghCard').hidden=!g;if(!g)return;
+  $('#ghKey').textContent=g.key||'?';
+  const n=S.net||{},home=n.homeState==='ok',fin=g.st==='done'&&(S.fw===g.latest||!g.latest),busy=['checking','download','verify','phase2','done'].includes(g.st)&&!fin;
+  const bar=`<div class="prog"><i style="width:${g.prog|0}%"></i></div>`;
+  const rel=v=>`https://github.com/${g.repo}/releases/tag/v${v}`;
+  let h='';
+  if(g.testkey)h+='<div class="warnbox">⚠ <b>Testschlüssel:</b> Diese Firmware nimmt nur Pakete mit dem Entwicklungs-Schlüssel an. Nicht für den Alltag.</div>';
+  if(!g.en)h+='<p class="mute">In dieser Firmware abgeschaltet.</p>';
+  else{
+    if(!home&&!busy)h+='<p class="mute">Nur mit Verbindung zum Heimnetz möglich (oben unter „Heimnetz“ einrichten).</p>';
+    if(S.fwpend)h+='<p class="mute">Die neue Firmware läuft noch auf Probe und wird nach 20 s ohne Fehler bestätigt.</p>';
+    switch(g.st){
+      case 'checking':h+='<p><span class="spin" style="display:inline-block;vertical-align:middle"></span> Frage GitHub nach der neuesten Version …</p>';break;
+      case 'current':h+=`<p>✅ ${esc(S.fw)} ist die neueste Version.</p>`;break;
+      case 'available':h+=`<p><b>Version ${esc(g.latest)} verfügbar</b> (installiert: ${esc(S.fw)}) · <a href="${rel(g.latest)}" target="_blank" rel="noopener">Was ist neu?</a></p>
+        <button class="btn pri" onclick="ghInstall()"${home?'':' disabled'}>Jetzt installieren</button>`;break;
+      case 'download':h+=`<p>Lade Version ${esc(g.latest)} von GitHub … ${g.prog|0} %</p>${bar}`;break;
+      case 'verify':h+='<p><span class="spin" style="display:inline-block;vertical-align:middle"></span> Prüfe die Signatur …</p>';break;
+      case 'done':h+=fin?'<p>✅ Update abgeschlossen. Loks und Weichenmodule werden unten aktualisiert.</p>'
+        :'<p>✅ Signatur gültig, Zentrale installiert. Sie startet jetzt neu (Seite lädt gleich neu) …</p>';break;
+      case 'phase2':h+=`<p>Zentrale läuft mit ${esc(S.fw)}. Lade und prüfe die Slave-Firmware … ${g.prog|0} %</p>${bar}`;break;
+      case 'error':h+=`<div class="msg err">❌ ${esc(g.err)}</div><p class="mute">Die laufende Firmware bleibt unverändert, solange die Signatur nicht geprüft ist.
+        Alternativ das Paket von der <a href="https://github.com/${g.repo}/releases/latest" target="_blank" rel="noopener">Release-Seite</a> laden und unten hochladen.</p>`;break;
+    }
+    if(!busy&&g.st!=='available')h+=`<button class="btn" onclick="ghCheck()"${home?'':' disabled'}>Nach Update suchen</button>`;
+  }
+  if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h;}
+  if(g.st==='done'&&g.latest&&S.fw!==g.latest&&!ghReload){ghReload=true;setTimeout(()=>location.reload(),20000);}
+}
+let ghReload=false;
+async function ghCheck(){const r=await api('/api/gh/check',{});if(!r.ok)alert(r.error||'Fehler');refresh();}
+async function ghInstall(){
+  const v=S.gh&&S.gh.latest;if(!v)return;
+  if(!confirm('Version '+v+' von GitHub installieren?\n\nAlle Loks halten an. Die Zentrale lädt das Paket, prüft die Signatur und startet neu.'
+    +' Danach lädt sie die Lok-Firmware und aktualisiert alle eingeschalteten Loks und Weichenmodule. Das dauert einige Minuten.'))return;
+  const r=await api('/api/gh/install',{ver:v});if(!r.ok)alert(r.error||'Fehler');refresh();
+}
 async function runPkg(){
   if(!pkg||pkgBusy)return;
   const P=pkg,pl=pkgPlan();

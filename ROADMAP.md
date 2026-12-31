@@ -1,7 +1,7 @@
 # Gartenbahn – Roadmap
 
 Ideen und geplante Schritte, die über die aktuelle Version hinausgehen.
-Stand: 2026-12-31, aktuelle Version: `1.1.0`
+Stand: 2026-12-31, aktuelle Version: `1.2.0`
 
 ## 1. Hardware-Test (läuft)
 
@@ -80,6 +80,10 @@ Logs und die Pins.
 - [x] 1.1.0 (2026-12-31) mit Test-Zentrale und Testlok: Pin-Auswahl beim Koppeln und eigene
       Funktionsnamen getestet. Update von 1.0.0 auf 1.1.0 über die Weboberfläche: Zentrale und
       Lok in einem Durchlauf, Kopplung, Pins und Zusatzfunktion blieben erhalten
+- [x] 1.2.0 (2026-12-31), Update direkt von GitHub mit Test-Repository: verändertes und unsigniertes
+      Paket abgelehnt, korrektes Paket auf Zentrale und Testlok installiert (rund 85 s), Rückfall
+      auf die vorherige Version nach absichtlichem Absturz
+- [ ] Erstes echtes Update über GitHub (von 1.2.0 auf die nächste Version)
 - [ ] Zentrale hing einmal in einer Neustart-Schleife (Test-Zentrale am USB des Laptops,
       vermutlich Stromversorgung). Beobachten, ob das mit gutem Netzteil wieder vorkommt
 - [ ] Reichweite im Garten messen, Funklöcher über das Ereignisprotokoll finden
@@ -95,13 +99,14 @@ Logs und die Pins.
       Release die `.bin`-Dateien anhängen
 - [x] Erste öffentliche Version `1.0.0`
 - [x] Version `1.1.0`: Pin-Auswahl beim Hinzufügen einer Lok, eigene Namen für Zusatzfunktionen
+- [x] Version `1.2.0`: signiertes Update direkt von GitHub, Start auf Probe mit Rückfall
 
 ## 3. Updates über GitHub
 
-- [ ] Zentrale prüft über das Heimnetz, ob ein neueres Release existiert
-- [ ] Anzeige „Update verfügbar“ in der Weboberfläche
-- [ ] Zentrale- und Slave-Firmware in einem Schritt herunterladen und installieren
-- Vorbereitet: Versionsnummern (`version.h`), Firmware-Kennungen, Platz im Speicher (1,9 MB pro Programm)
+- [x] Zentrale prüft auf Knopfdruck über das Heimnetz, ob ein neueres Release existiert (1.2.0)
+- [x] Anzeige der neuen Version in der Weboberfläche (1.2.0)
+- [x] Zentrale- und Slave-Firmware in einem Schritt herunterladen und installieren, nur mit gültiger
+      Signatur (1.2.0)
 
 ## 4. Reichweite erhöhen
 

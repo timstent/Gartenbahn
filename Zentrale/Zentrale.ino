@@ -39,6 +39,11 @@
 #include "gbsecure.h"
 #include "webui.h"
 
+// Update von GitHub (ghupdate.h, am Ende dieser Datei eingebunden)
+void ghSetup(); void ghLoop(); bool ghBusy(); bool ghInstalling(); void ghMarkValid();
+void handleGhCheck(); void handleGhInstall(); void addGhJson(String &o);
+bool upActive = false;   // Upload einer Firmware über die Weboberfläche läuft
+
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
   #define CORE_V3 1
 #else
@@ -1084,6 +1089,7 @@ void handleState() {
   o += F(",\"fw\":\"" FW_VERSION "\"");
   o += F(",\"build\":\"" __DATE__ " " __TIME__ "\"");   // ändert sich mit jedem Kompilieren
   o += F(",\"slavefw\":"); addJsonStr(o, slaveFwVer);
+  addGhJson(o);
   o += F(",\"safe\":");   addJsonPins(o, GB_SAFE_PINS, GB_SAFE_COUNT);
   o += F(",\"dpins\":");  addJsonPins(o, DEFAULT_LOCO_PINS, LP_COUNT);
   o += F(",\"zled\":");   o += (int)PIN_STATUS_LED;
@@ -1200,6 +1206,7 @@ int argDevice() {
 void handleLoco() {
   int id = argLocoId();
   if (!id) { sendErr(404, "unbekannte Lok"); return; }
+  if (ghInstalling() && !server.hasArg("estop")) { sendErr(409, "Update von GitHub läuft – bitte warten"); return; }
   Device &l = locos[id - 1];
   if (server.hasArg("estop")) {
     l.speed = 0; l.dir = 0;
@@ -1696,6 +1703,7 @@ void upFail(const char *msg) {
 }
 
 void uploadDone() {
+  upActive = false;
   if (up.ok) sendOk();
   else       sendErr(400, up.err[0] ? up.err : "Upload fehlgeschlagen");
 }
@@ -1705,6 +1713,9 @@ void handleZentraleUpload() {
   if (u.status == UPLOAD_FILE_START) {
     memset(&up, 0, sizeof(up));
     up.scan.begin(GB_PAT_ZENTRALE);
+    if (ghBusy()) { upFail("Update von GitHub läuft gerade"); return; }
+    upActive = true;
+    ghMarkValid();   // alte Version im freien Bereich wird überschrieben
     emergencyStop("Firmware-Update Zentrale"); sendCommands(true);
     invalidateSlaveFw();
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) upFail("Update konnte nicht gestartet werden");
@@ -1722,7 +1733,7 @@ void handleZentraleUpload() {
     restartAt = millis() + 1500;
     logEvent("Zentrale-Firmware %s installiert – Neustart", up.scan.ver);
   } else if (u.status == UPLOAD_FILE_ABORTED) {
-    Update.abort(); upFail("Upload abgebrochen");
+    Update.abort(); upFail("Upload abgebrochen"); upActive = false;
   }
 }
 
@@ -1731,6 +1742,9 @@ void handleSlaveUpload() {
   if (u.status == UPLOAD_FILE_START) {
     memset(&up, 0, sizeof(up));
     up.scan.begin(GB_PAT_SLAVE);
+    if (ghBusy()) { upFail("Update von GitHub läuft gerade"); return; }
+    upActive = true;
+    ghMarkValid();   // alte Version im freien Bereich wird überschrieben
     emergencyStop("Firmware-Upload"); sendCommands(true);
     invalidateSlaveFw();
     up.part = esp_ota_get_next_update_partition(NULL);
@@ -1757,7 +1771,7 @@ void handleSlaveUpload() {
     up.ok = true;
     logEvent("Slave-Firmware %s gespeichert", slaveFwVer);
   } else if (u.status == UPLOAD_FILE_ABORTED) {
-    upFail("Upload abgebrochen");
+    upFail("Upload abgebrochen"); upActive = false;
   }
 }
 
@@ -1833,6 +1847,8 @@ void setupWeb() {
   server.on("/api/update/zentrale", HTTP_POST, uploadDone, handleZentraleUpload);
   server.on("/api/update/slave",    HTTP_POST, uploadDone, handleSlaveUpload);
   server.on("/api/devupdate",       HTTP_POST, handleDevUpdate);
+  server.on("/api/gh/check",         HTTP_POST, handleGhCheck);
+  server.on("/api/gh/install",       HTTP_POST, handleGhInstall);
   server.on("/fw/lok.bin",          HTTP_GET,  handleSlaveBin);
   server.onNotFound(handleNotFound);
   server.begin();
@@ -1861,6 +1877,7 @@ void setup() {
   loadSettings();
   initLocalOutputs();
   logEvent("Zentrale gestartet (Firmware %s, Funk-Schlüssel-ID %s)", FW_VERSION, gbKeyId(netKey).c_str());
+  ghSetup();
   setupWiFi();
   setupEspNow();
   setupOta();
@@ -1871,14 +1888,18 @@ void setup() {
 void loop() {
   dns.processNextRequest();
   server.handleClient();
-  ArduinoOTA.handle();
+  if (!ghBusy() && !upActive) ArduinoOTA.handle();
   processRx();
   processPairing();
   processSwitches();
   checkDevices();
   processUpdates();
   maintainHome();
+  ghLoop();
   sendCommands(false);
   updateStatusLed();
   if (restartAt && (int32_t)(millis() - restartAt) >= 0) ESP.restart();
 }
+
+// ---------- Update von GitHub ----------
+#include "ghupdate.h"

@@ -1,4 +1,4 @@
-# Gartenbahn-Steuerung (ohne Cloud) – Version 1.1.0
+# Gartenbahn-Steuerung (ohne Cloud) – Version 1.2.0
 
 Steuerung für eine Gartenbahn mit ESP32-Boards: Loks fahren, Weichen schalten, alles im
 Browser am Handy oder PC. Ohne Cloud, ohne App und ohne Internet.
@@ -372,11 +372,58 @@ Gartenbahn-WLANs, an der Zentrale wie an den Slaves. Nur vor der Ersteinrichtung
 * Eine falsche Datei, also Slave-Firmware auf der Zentrale oder umgekehrt, wird
   erkannt und abgelehnt.
 
-### Später: Updates über GitHub
-Die Versionsnummern sind bereits vorbereitet. Geplant ist: Bei jeder neuen Version
-legst du ein GitHub-Release mit beiden `.bin`-Dateien an. Die Zentrale prüft dann über
-das Heimnetz, ob es eine neuere Version gibt, zeigt „Update verfügbar“ an und lädt
-beide Firmwares in einem Schritt.
+### Update direkt von GitHub (ab 1.2.0)
+Ist die Zentrale mit dem Heimnetz verbunden, geht es ohne Datei:
+**☰ → Einstellungen → Firmware → Update von GitHub → „Nach Update suchen“**. Gibt es eine
+neuere Version, zeigt die Zentrale sie an („Was ist neu?“ öffnet die Release-Seite). Mit
+**„Jetzt installieren“** lädt sie das Paket selbst, installiert sich, startet neu, lädt
+danach die Lok-Firmware und aktualisiert alle eingeschalteten Loks und Weichenmodule. Die
+Seite muss dabei nicht offen bleiben. Ausgeschaltete Geräte später unten einzeln
+aktualisieren.
+
+So ist das abgesichert:
+* **Nur auf Knopfdruck.** Ohne Klick nimmt die Zentrale keinen Kontakt zum Internet auf.
+* **Nur GitHub, nur HTTPS.** Verbindungen gehen nur zu `github.com` und den
+  Download-Servern von GitHub. Die Zertifikate werden geprüft.
+* **Signierte Pakete.** Jedes Paket trägt eine digitale Signatur (ECDSA P-256 über das
+  ganze Paket). Der private Schlüssel liegt nur beim Herausgeber, mit Passwort geschützt.
+  Die Zentrale kennt nur den öffentlichen Schlüssel (`Zentrale/update_key.h`, die
+  Schlüssel-ID steht in der Weboberfläche). Ein verändertes, unsigniertes oder fremd
+  signiertes Paket wird verworfen – auch dann, wenn jemand das GitHub-Konto oder die
+  Verbindung übernommen hätte. Die neue Firmware wird erst nach geprüfter Signatur
+  aktiviert.
+* **Nur neuere Versionen.** Ältere Versionen werden nicht angeboten und nicht installiert.
+* **Start auf Probe.** Eine neue Zentrale-Firmware läuft zuerst auf Probe. Stürzt sie in
+  den ersten 20 s ab oder startet nicht, kehrt die Zentrale beim nächsten Neustart von
+  selbst zur vorherigen Version zurück. Beim Paket-Upload von Hand
+  endet die Probe schon nach wenigen Sekunden, sobald die Webseite die neue Zentrale wieder
+  erreicht und die Lok-Firmware hochlädt.
+* Während des Herunterladens sind die Loks angehalten und lassen sich nicht anfahren.
+
+Der Weg über die `.gbu`-Datei bleibt daneben bestehen, z. B. ohne Heimnetz oder für
+selbst gebaute Firmware.
+
+### Für Herausgeber: Paket signieren
+Einmalig einen Signierschlüssel anlegen (fragt zweimal nach einem Passwort, mindestens
+12 Zeichen):
+
+    powershell -ExecutionPolicy Bypass -File Flasher\src\new-signing-key.ps1
+
+Das legt die verschlüsselte Schlüsseldatei unter `%USERPROFILE%\.gartenbahn\` ab und
+schreibt den öffentlichen Schlüssel nach `Zentrale/update_key.h`. **Schlüsseldatei und
+Passwort sicher aufbewahren** (Kopie z. B. auf einem USB-Stick, Passwort im
+Passwort-Manager) und die Schlüsseldatei nie ins Repository legen.
+
+Für jede Version: Firmware bauen, Paket erzeugen (`build-flasher.ps1`) und signieren:
+
+    powershell -ExecutionPolicy Bypass -File Flasher\src\sign-package.ps1 -Package Update\Gartenbahn-x.y.z.gbu
+
+Das signierte Paket unter genau diesem Namen an das GitHub-Release `vx.y.z` hängen.
+Eine schon veröffentlichte Datei nicht austauschen, sondern eine neue Versionsnummer
+vergeben: GitHub liefert nach einem Tausch noch einige Minuten lang die alte Datei aus.
+
+Wer eine eigene Variante veröffentlicht, trägt in `Zentrale/config.h` bei
+`GB_UPDATE_REPO` sein eigenes Repository ein und erzeugt einen eigenen Schlüssel.
 
 ## Sicherheitsverhalten
 

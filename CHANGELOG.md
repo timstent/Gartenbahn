@@ -1,5 +1,38 @@
 # Änderungen
 
+## 1.2.0 (2026-12-31)
+
+**Update direkt von GitHub**
+- Neuer Bereich „Update von GitHub“ unter ☰ → Einstellungen → Firmware: „Nach Update suchen“
+  und „Jetzt installieren“. Die Zentrale lädt das Paket über das Heimnetz, installiert sich,
+  lädt danach die Lok-Firmware und aktualisiert alle eingeschalteten Geräte.
+- Nur auf Knopfdruck, nur HTTPS zu GitHub (Zertifikate werden geprüft), nur neuere Versionen.
+- Pakete müssen digital signiert sein (ECDSA P-256 über das ganze Paket). Erst nach geprüfter
+  Signatur wird die neue Firmware aktiviert. Der öffentliche Schlüssel steht in
+  `Zentrale/update_key.h`, die Schlüssel-ID in der Weboberfläche.
+- Neue Werkzeuge: `Flasher/src/new-signing-key.ps1` (Schlüssel anlegen, mit Passwort
+  verschlüsselt) und `Flasher/src/sign-package.ps1` (Paket signieren und prüfen).
+- Signierte Pakete lassen sich weiter von Hand hochladen, auch auf Zentralen bis 1.1.0.
+
+**Start auf Probe**
+- Eine neue Zentrale-Firmware läuft zuerst auf Probe und wird nach 20 s ohne Absturz
+  bestätigt. Startet sie nicht sauber, kehrt die Zentrale beim nächsten Neustart zur
+  vorherigen Version zurück. Beim Paket-Upload von Hand endet die Probe früher: sobald die
+  Webseite die neue Zentrale wieder erreicht und die Lok-Firmware hochlädt, also nach wenigen Sekunden.
+
+Funkprotokoll unverändert (v7). Lok-Firmware: nur die neue Versionsnummer.
+
+**Hardware-Test (2026-12-31)**
+- Umstieg von der veröffentlichten 1.1.0 auf die signierte 1.2.0 mit dem Update-Paket von Hand:
+  Zentrale und Lok in rund 40 s aktualisiert, Kopplung, Heimnetz und Pins blieben erhalten.
+- Mit einer Test-Zentrale, einer Testlok, einem Test-Repository und einem Testschlüssel:
+  Ein nachträglich verändertes und ein unsigniertes Paket wurden abgelehnt, die Zentrale lief
+  ohne Neustart weiter.
+- Korrekt signiertes Paket: Zentrale und Lok in rund 85 s aktualisiert. Kopplung, Heimnetz und
+  Pins blieben erhalten.
+- Absichtlich abstürzende, gültig signierte Firmware: Die Zentrale kehrte nach dem ersten
+  Absturz von selbst zur vorherigen Version zurück, die Lok blieb auf ihrer Version.
+
 ## 1.1.0 (2026-12-31)
 
 **Pinbelegung gleich beim Hinzufügen einer Lok**

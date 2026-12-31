@@ -14,6 +14,12 @@
                                                // danach gilt das Passwort des Gartenbahn-WLANs
 #define HOME_RETRY_MS      60000               // Heimnetz weg -> so oft neu versuchen
 
+// ---------- Update von GitHub ----------
+// Repository, aus dem „Nach Update suchen“ die neueste Veröffentlichung lädt (Inhaber/Name).
+// Leer ("") schaltet die Funktion ab. Wer eine eigene Variante veröffentlicht, trägt hier sein
+// Repository ein und erzeugt einen eigenen Signierschlüssel (Flasher\src\new-signing-key.ps1).
+#define GB_UPDATE_REPO     "timstent/Gartenbahn"
+
 // ---------- Pins (wie im bisherigen Sketch) ----------
 // Board in der Arduino IDE: "WEMOS D1 MINI ESP32"
 // Werkzeuge -> Partition Scheme: "Minimal SPIFFS (Large APPS with OTA)"

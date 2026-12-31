@@ -13,3 +13,6 @@ Flasher/Gartenbahn-Flasher.html
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Private Signierschlüssel gehören NIE ins Repository
+*.gbkey
